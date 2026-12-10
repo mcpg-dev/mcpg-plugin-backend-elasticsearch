@@ -228,7 +228,7 @@ to `id` / `kind`; `input_transform` shapes the step's arguments from prior steps
             input_transform: "${arguments}"
           - id: summarize
             kind: transform
-            expression: "{ 'hits': steps.search.response }"
+            expression: "{ 'hits': steps.search.output.response }"
 ```
 
 ### As a resource
