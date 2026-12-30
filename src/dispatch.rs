@@ -875,7 +875,7 @@ pub(crate) async fn issue_call(
                 let bytes = match resp.bytes().await {
                     Ok(b) => b,
                     Err(e) => {
-                        last_err = Some(redact(format!("response body read failed: {e}")));
+                        last_err = Some(format!("response body read failed: {}", e.without_url()));
                         continue;
                     }
                 };
@@ -901,16 +901,11 @@ pub(crate) async fn issue_call(
                 });
             }
             Err(e) => {
-                last_err = Some(redact(e.to_string()));
+                last_err = Some(e.without_url().to_string());
             }
         }
     }
     Err(last_err.unwrap_or_else(|| "no reachable elasticsearch URL".into()))
-}
-
-/// Strip any credential userinfo from an error string before it surfaces.
-fn redact(s: String) -> String {
-    mcpg_plugin_protocol::redact::redact_in_text(&s)
 }
 
 /// DNS-rebinding / SSRF guard: resolve the base URL's host and reject if it
@@ -927,19 +922,26 @@ async fn guard_host(base: &str, allow_private: bool) -> Result<(), String> {
     let port = url
         .port_or_known_default()
         .ok_or_else(|| "base URL has no port".to_string())?;
+    // An `@` behind the host: a password that is not encoded ended the
+    // authority, and the host is a part of the sign-in.
+    let shown = if url[url::Position::AfterPort..].contains('@') {
+        mcpg_plugin_protocol::redact::REDACTED
+    } else {
+        &host
+    };
     let pairs: Vec<std::net::SocketAddr> = tokio::net::lookup_host(format!("{host}:{port}"))
         .await
-        .map_err(|e| format!("DNS resolution failed for {host}: {e}"))?
+        .map_err(|e| format!("DNS resolution failed for {shown}: {e}"))?
         .collect();
     if pairs.is_empty() {
-        return Err(format!("DNS resolution returned no addresses for {host}"));
+        return Err(format!("DNS resolution returned no addresses for {shown}"));
     }
     if pairs
         .iter()
         .all(|a| mcpg_plugin_protocol::security::is_private_address(&a.ip()))
     {
         return Err(format!(
-            "DNS rebinding guard: host '{host}' resolved only to private addresses"
+            "DNS rebinding guard: host '{shown}' resolved only to private addresses"
         ));
     }
     Ok(())

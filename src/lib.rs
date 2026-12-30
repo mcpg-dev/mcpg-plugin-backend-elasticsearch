@@ -314,7 +314,7 @@ impl BackendPlugin for ElasticsearchBackendPlugin {
             target: "mcpg::elasticsearch",
             backend = %profile_name,
             operation = %parsed.operation.as_str(),
-            urls = ?urls,
+            urls = urls.len(),
             "registered elasticsearch binding profile"
         );
 

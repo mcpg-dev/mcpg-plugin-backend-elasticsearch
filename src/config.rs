@@ -351,8 +351,8 @@ pub enum SpecError {
     Json(String),
     #[error("elasticsearch: urls must not be empty")]
     EmptyUrls,
-    #[error("elasticsearch: url `{0}` must be https:// (or http://localhost for tests)")]
-    InvalidUrl(String),
+    #[error("elasticsearch: `urls[{0}]` must be https:// (or http://localhost for tests)")]
+    InvalidUrl(usize),
     #[error("elasticsearch: index token `{0}` is invalid")]
     InvalidIndexToken(String),
     #[error(
@@ -518,9 +518,9 @@ impl ElasticsearchBackendSpec {
         if self.urls.is_empty() {
             return Err(SpecError::EmptyUrls);
         }
-        for u in &self.urls {
+        for (i, u) in self.urls.iter().enumerate() {
             if !is_allowed_endpoint(u.trim()) {
-                return Err(SpecError::InvalidUrl(u.clone()));
+                return Err(SpecError::InvalidUrl(i));
             }
         }
 
@@ -859,7 +859,7 @@ mod tests {
         v["urls"] = json!(["http://es.evil.com:9200"]);
         assert!(matches!(
             ElasticsearchBackendSpec::parse(&v).unwrap_err(),
-            SpecError::InvalidUrl(_)
+            SpecError::InvalidUrl(0)
         ));
     }
 
